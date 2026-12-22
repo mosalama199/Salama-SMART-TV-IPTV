@@ -20,7 +20,7 @@ jobs:
 
       - name: Setup Capacitor Android
         run: |
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install --no-save @capacitor/core@6.1.2 @capacitor/cli@6.1.2 @capacitor/android@6.1.2
           npx cap add android
           npx cap sync android
 
@@ -32,37 +32,31 @@ jobs:
           manifest_path = pathlib.Path('android/app/src/main/AndroidManifest.xml')
           xml = manifest_path.read_text(encoding='utf-8')
 
-          # Allow cleartext HTTP playlists/streams if needed by IPTV providers
           if 'android:usesCleartextTraffic' not in xml:
               xml = xml.replace('<application', '<application android:usesCleartextTraffic="true"', 1)
 
-          # Add TV banner attribute
           if 'android:banner=' not in xml:
               xml = xml.replace('<application', '<application android:banner="@mipmap/tv_banner"', 1)
 
-          # Touchscreen optional for TV remotes
+          tv_features = (
+              '  <uses-feature android:name="android.hardware.touchscreen" android:required="false" />\n'
+              '  <uses-feature android:name="android.software.leanback" android:required="false" />\n'
+              '</manifest>'
+          )
           if 'android.hardware.touchscreen' not in xml:
-              xml = xml.replace(
-                  '</manifest>',
-                  '  <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
-'
-                  '  <uses-feature android:name="android.software.leanback" android:required="false" />
-'
-                  '</manifest>'
-              )
+              xml = xml.replace('</manifest>', tv_features)
 
-          # Add Leanback launcher intent-filter to MainActivity
-          leanback_filter = '''        <intent-filter>
-          <action android:name="android.intent.action.MAIN" />
-          <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-        </intent-filter>
-'''
+          leanback_filter = (
+              '        <intent-filter>\n'
+              '          <action android:name="android.intent.action.MAIN" />\n'
+              '          <category android:name="android.intent.category.LEANBACK_LAUNCHER" />\n'
+              '        </intent-filter>\n'
+          )
           if 'LEANBACK_LAUNCHER' not in xml and '</activity>' in xml:
               xml = xml.replace('</activity>', leanback_filter + '      </activity>', 1)
 
           manifest_path.write_text(xml, encoding='utf-8')
 
-          # Copy 320x180 TV banner into drawable/mipmap folders
           src_banner = pathlib.Path('tv_banner.png')
           if src_banner.exists():
               for folder in ['android/app/src/main/res/mipmap-xhdpi', 'android/app/src/main/res/drawable-xhdpi']:
@@ -73,7 +67,7 @@ jobs:
 
       - name: Build Debug APK
         working-directory: android
-        run: ./gradlew assembleDebug
+        run: ./gradlew assembleDebug --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
